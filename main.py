@@ -1,8 +1,19 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Body
 
+from db import Base, engine
 from gemini_client import get_answer_from_gemini
 
-app = FastAPI()
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    Base.metadata.create_all(engine)
+    print("All tables are created!")
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
 
 
 @app.get("/requests")
