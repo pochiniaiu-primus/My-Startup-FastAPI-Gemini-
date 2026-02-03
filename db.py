@@ -50,3 +50,41 @@ def add_request_data(ip_address: str, prompt: str, response: str) -> None:
         )
         db.add(item)
         db.commit()
+
+
+def delete_request_by_id(request_id: int, ip_address: str) -> bool:
+    """
+    Delete a single chat request by id.
+    Only deletes if the record belongs to the given IP
+    (security: user can delete only own history).
+
+    Returns:
+        True if a row was deleted, False if not found or IP mismatch.
+    """
+    with SessionLocal() as db:
+        query = select(ChatRequest).where(
+            ChatRequest.id == request_id,
+            ChatRequest.ip_address == ip_address,
+        )
+        row = db.execute(query).scalars().one_or_none()
+        if row is None:
+            return False
+        db.delete(row)
+        db.commit()
+        return True
+
+
+def delete_all_requests_for_ip(ip_address: str) -> int:
+    """
+    Delete all chat requests for the given IP address.
+
+    Returns:
+        Number of deleted rows.
+    """
+    with SessionLocal() as db:
+        query = select(ChatRequest).where(ChatRequest.ip_address == ip_address)
+        rows = list(db.execute(query).scalars().all())
+        for row in rows:
+            db.delete(row)
+        db.commit()
+        return len(rows)
