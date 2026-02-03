@@ -243,32 +243,6 @@
             border: 1px solid var(--border);
         }
 
-        .btn-danger {
-            background: rgba(255, 77, 109, 0.15);
-            color: #ff6b7a;
-            border: 1px solid rgba(255, 77, 109, 0.35);
-            font-size: 12px;
-            padding: 8px 12px;
-        }
-
-        .btn-danger:hover {
-            background: rgba(255, 77, 109, 0.25);
-        }
-
-        .item-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            gap: 10px;
-            margin-bottom: 8px;
-        }
-
-        .item-actions {
-            display: flex;
-            gap: 8px;
-            align-items: center;
-        }
-
         .answer {
             margin-top: 16px;
             padding: 16px;
@@ -314,10 +288,10 @@
         .item .meta {
             display: flex;
             justify-content: space-between;
-            align-items: center;
             gap: 10px;
             color: var(--muted);
             font-size: 12px;
+            margin-bottom: 8px;
         }
 
         .item .q {
@@ -401,9 +375,13 @@
                 We show records stored for your current IP (local development usually 127.0.0.1 or ::1).
             </p>
 
-            <div class="controls" style="margin-top:0; margin-bottom:10px;">
-                <span class="small">Delete entries or clear all history.</span>
-                <button class="btn-ghost btn-danger" id="clearHistoryBtn" type="button">Clear all history</button>
+            <div class="controls" style="margin-top: 0;">
+                <div class="hints">
+                    <span class="small">Tip: You can wipe history for your current IP.</span>
+                </div>
+                <div style="display:flex; gap:10px;">
+                    <button class="btn-ghost" id="deleteHistoryBtn" type="button">Delete history</button>
+                </div>
             </div>
 
             <div class="list" id="historyList">
@@ -432,7 +410,7 @@
     const historyList = document.getElementById("historyList");
     const sendBtn = document.getElementById("sendBtn");
     const clearBtn = document.getElementById("clearBtn");
-    const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+    const deleteHistoryBtn = document.getElementById("deleteHistoryBtn");
     const apiStatus = document.getElementById("apiStatus");
     const statusDot = document.getElementById("statusDot");
 
@@ -482,10 +460,10 @@
                 const q = escapeHtml(item.prompt || "");
                 const a = escapeHtml(item.response || "");
                 return `
-            <div class="item" data-id="${item.id}">
+            <div class="item">
               <div class="meta">
-                <span>#${item.id} · ${escapeHtml(item.ip_address || "")}</span>
-                <button class="btn-ghost btn-danger item-delete-btn" type="button" data-id="${item.id}" title="Delete this entry">Delete</button>
+                <span>#${item.id}</span>
+                <span>${escapeHtml(item.ip_address || "")}</span>
               </div>
               <p class="q">${q}</p>
               <p class="a">${a}</p>
@@ -493,52 +471,31 @@
           `;
             }).join("");
 
-            // Attach delete handler to each item button
-            historyList.querySelectorAll(".item-delete-btn").forEach(btn => {
-                btn.addEventListener("click", () => deleteOneRequest(Number(btn.dataset.id)));
-            });
-
         } catch (e) {
             historyList.innerHTML = `<div class="small">Failed to load history: ${escapeHtml(String(e))}</div>`;
         }
     }
 
-    /**
-     * Delete a single history entry by id.
-     * Refreshes the history list on success.
-     */
-    async function deleteOneRequest(id) {
-        try {
-            const r = await fetch(`${API_BASE}/requests/${id}`, { method: "DELETE" });
-            if (r.status === 404) {
-                // Already deleted or not ours — just refresh
-                await loadHistory();
-                return;
-            }
-            if (!r.ok) throw new Error(`HTTP ${r.status}`);
-            await loadHistory();
-        } catch (e) {
-            historyList.innerHTML = `<div class="small">Delete failed: ${escapeHtml(String(e))}</div>`;
-            setTimeout(loadHistory, 2000);
-        }
-    }
+    async function deleteHistory() {
+        const ok = confirm("Delete all history for your current IP?");
+        if (!ok) return;
 
-    /**
-     * Delete all history for the current IP.
-     * Refreshes the history list and shows how many were deleted.
-     */
-    async function clearAllHistory() {
-        if (!confirm("Delete all chat history for this browser?")) return;
         try {
-            const r = await fetch(`${API_BASE}/requests`, { method: "DELETE" });
-            if (!r.ok) throw new Error(`HTTP ${r.status}`);
-            const data = await r.json().catch(() => ({}));
-            const count = data.deleted ?? 0;
+            const r = await fetch(`${API_BASE}/requests`, {method: "DELETE"});
+            const data = await r.json().catch(() => null);
+
+            if (!r.ok) {
+                const detail = data && data.detail ? data.detail : `HTTP ${r.status}`;
+                throw new Error(detail);
+            }
+
+            // Optional: show a small message in the answer box.
+            const deleted = data && typeof data.deleted === "number" ? data.deleted : 0;
+            answerBox.textContent = `History cleared. Deleted records: ${deleted}`;
             await loadHistory();
-            if (count > 0) answerBox.textContent = `Deleted ${count} history entries.`;
+
         } catch (e) {
-            historyList.innerHTML = `<div class="small">Clear failed: ${escapeHtml(String(e))}</div>`;
-            setTimeout(loadHistory, 2000);
+            answerBox.textContent = `Error: ${String(e)}`;
         }
     }
 
@@ -582,7 +539,7 @@
         promptInput.value = "";
         promptInput.focus();
     });
-    clearHistoryBtn.addEventListener("click", clearAllHistory);
+    deleteHistoryBtn.addEventListener("click", deleteHistory);
 
     promptInput.addEventListener("keydown", (e) => {
         if (e.ctrlKey && e.key === "Enter") {

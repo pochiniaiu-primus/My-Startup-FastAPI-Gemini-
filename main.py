@@ -7,14 +7,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.responses import FileResponse
 
-from db import (
-    Base,
-    engine,
-    get_user_requests,
-    add_request_data,
-    delete_request_by_id,
-    delete_all_requests_for_ip,
-)
+from db import Base, engine, get_user_requests, add_request_data
+from db import delete_user_requests
 from gemini_client import get_answer_from_gemini
 
 """ Pydantic models"""
@@ -36,6 +30,14 @@ class ChatRequestOut(BaseModel):
     ip_address: str
     prompt: str
     response: str
+
+
+class DeleteResultOut(BaseModel):
+    """
+    Response schema for delete operations.
+    Keeping it explicit makes API easier to understand and document.
+    """
+    deleted: int
 
 
 @asynccontextmanager
@@ -106,31 +108,17 @@ def send_prompt(request: Request, payload: PromptIn = Body()):
     add_request_data(ip_address=ip, prompt=payload.prompt, response=answer)
     return AnswerOut(answer=answer)
 
-@app.delete("/requests/{request_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_one_request(request: Request, request_id: int):
+
+@app.delete("/requests", response_model=DeleteResultOut)
+def clear_my_history(request: Request):
     """
-    Delete a single chat history entry by id.
-    Only the owner (same IP) can delete the record. Returns 404 if not found
-    or not owned by the current client.
+    Delete *all* stored history for the current IP.
+
+    This keeps the UX simple: one button = wipe history.
     """
     ip = request.client.host if request.client else "unknown"
-    deleted = delete_request_by_id(request_id=request_id, ip_address=ip)
-    if not deleted:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Request not found or you cannot delete it.",
-        )
-
-
-@app.delete("/requests", status_code=status.HTTP_200_OK)
-def delete_all_my_requests(request: Request):
-    """
-    Delete all chat history for the current client IP.
-    Returns the number of deleted entries in the response body.
-    """
-    ip = request.client.host if request.client else "unknown"
-    count = delete_all_requests_for_ip(ip_address=ip)
-    return {"deleted": count}
+    deleted = delete_user_requests(ip_address=ip)
+    return DeleteResultOut(deleted=deleted)
 
 
 app.add_middleware(
