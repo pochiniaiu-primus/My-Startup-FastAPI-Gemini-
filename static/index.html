@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>AI Bridge — Gemini Client</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+            href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=Manrope:wght@500;600&display=swap"
+            rel="stylesheet"
+    >
+
+    <style>
+        :root {
+            --bg: #060910;
+            --panel: rgba(18, 22, 35, 0.9);
+            --accent: #2fe0a2;
+            --accent-2: #4fd1ff;
+            --text: #e6ecf3;
+            --muted: #8c99ac;
+            --border: rgba(255, 255, 255, 0.08);
+            --glow: #2fe0a233;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: 'Space Grotesk', 'Manrope', 'Segoe UI', system-ui, sans-serif;
+            background: radial-gradient(circle at 10% 20%, #13203d 0, transparent 25%),
+            radial-gradient(circle at 90% 10%, #12321f 0, transparent 25%),
+            radial-gradient(circle at 80% 80%, #1a2238 0, transparent 25%),
+            var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            padding: 32px 18px 48px;
+            overflow-x: hidden;
+        }
+
+        .glow-blob {
+            position: fixed;
+            width: 520px;
+            height: 520px;
+            background: radial-gradient(circle, var(--accent) 0%, transparent 60%);
+            opacity: 0.12;
+            filter: blur(72px);
+            z-index: 0;
+            top: -120px;
+            right: -180px;
+            animation: float 14s ease-in-out infinite alternate;
+        }
+
+        .glow-blob.second {
+            background: radial-gradient(circle, var(--accent-2) 0%, transparent 60%);
+            top: 60%;
+            left: -200px;
+            animation-duration: 16s;
+        }
+
+        @keyframes float {
+            to {
+                transform: translate(24px, -18px) scale(1.05);
+            }
+        }
+
+        .page {
+            position: relative;
+            width: min(1200px, 100%);
+            z-index: 1;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 18px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #0e8761, #44ffc5);
+            display: grid;
+            place-items: center;
+            color: #06130f;
+            font-weight: 700;
+            letter-spacing: 1px;
+            box-shadow: 0 10px 40px rgba(47, 224, 162, 0.25);
+        }
+
+        .title {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .title h1 {
+            margin: 0;
+            font-size: clamp(28px, 3vw, 34px);
+            letter-spacing: -0.02em;
+        }
+
+        .title span {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .chip {
+            border: 1px solid var(--border);
+            color: var(--muted);
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.02);
+            font-size: 14px;
+        }
+
+        .chip strong {
+            color: var(--text);
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--accent);
+            box-shadow: 0 0 12px var(--glow);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1.15fr 0.85fr;
+            gap: 16px;
+        }
+
+        @media (max-width: 980px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+            backdrop-filter: blur(12px);
+        }
+
+        .panel h2 {
+            margin: 0 0 10px;
+            font-size: 18px;
+            letter-spacing: -0.01em;
+        }
+
+        .panel .subtext {
+            margin: 0 0 14px;
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 160px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 14px 16px;
+            color: var(--text);
+            font-size: 15px;
+            line-height: 1.5;
+            resize: vertical;
+            transition: border 0.2s ease, transform 0.2s ease;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: var(--accent);
+            transform: translateY(-1px);
+            box-shadow: 0 0 0 6px rgba(47, 224, 162, 0.08);
+        }
+
+        .controls {
+            margin-top: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .hints {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        button {
+            border: none;
+            border-radius: 14px;
+            padding: 12px 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.2s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #20bc86, #2fe0a2);
+            color: #04100c;
+            box-shadow: 0 12px 36px rgba(47, 224, 162, 0.28);
+            min-width: 140px;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+        }
+
+        .btn-ghost {
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .answer {
+            margin-top: 16px;
+            padding: 16px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            min-height: 120px;
+            line-height: 1.6;
+            color: var(--text);
+            position: relative;
+            white-space: pre-wrap;
+        }
+
+        .answer.loading::after {
+            content: "Generating answer…";
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            background: linear-gradient(
+                    90deg,
+                    rgba(255, 255, 255, 0.02),
+                    rgba(255, 255, 255, 0.05),
+                    rgba(255, 255, 255, 0.02)
+            );
+            color: var(--muted);
+            border-radius: 12px;
+        }
+
+        .list {
+            display: grid;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .item {
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 14px;
+            padding: 12px;
+        }
+
+        .item .meta {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            color: var(--muted);
+            font-size: 12px;
+            margin-bottom: 8px;
+        }
+
+        .item .q {
+            margin: 0 0 8px;
+            font-weight: 600;
+        }
+
+        .item .a {
+            margin: 0;
+            color: var(--text);
+            opacity: 0.92;
+            white-space: pre-wrap;
+        }
+
+        .small {
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        a {
+            color: var(--accent-2);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+
+<body>
+<div class="glow-blob"></div>
+<div class="glow-blob second"></div>
+
+<main class="page">
+    <header class="header">
+        <div class="brand">
+            <div class="logo">AI</div>
+            <div class="title">
+                <h1>AI Bridge</h1>
+                <span>Gemini client + FastAPI + SQLite history</span>
+            </div>
+        </div>
+
+        <div class="status">
+            <div class="status-dot" id="statusDot"></div>
+            <div class="chip" id="statusChip">
+                API: <strong id="apiStatus">checking…</strong>
+            </div>
+        </div>
+    </header>
+
+    <section class="grid">
+        <div class="panel">
+            <h2>Prompt</h2>
+            <p class="subtext">
+                Type a prompt and click “Send”. The answer is stored in SQLite and shown in the history.
+            </p>
+
+            <textarea id="promptInput" placeholder="Write your prompt here…"></textarea>
+
+            <div class="controls">
+                <div class="hints">
+                    <span class="small">Tip: Keep it short and specific.</span>
+                    <span class="small">Shortcut: Ctrl+Enter to send.</span>
+                </div>
+                <div style="display:flex; gap:10px;">
+                    <button class="btn-ghost" id="clearBtn" type="button">Clear</button>
+                    <button class="btn-primary" id="sendBtn" type="button">Send</button>
+                </div>
+            </div>
+
+            <div class="answer" id="answerBox">
+                The answer will appear here…
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>History</h2>
+            <p class="subtext">
+                We show records stored for your current IP (local development usually 127.0.0.1 or ::1).
+            </p>
+
+            <div class="list" id="historyList">
+                <div class="small">No history yet.</div>
+            </div>
+
+            <p class="small" style="margin-top:12px;">
+                Endpoints: <a href="/docs" target="_blank">/docs</a> · <a href="/health" target="_blank">/health</a>
+            </p>
+        </div>
+    </section>
+</main>
+
+<script>
+    /**
+     * Small frontend script.
+     *
+     * Works in two modes:
+     * 1) Served by FastAPI on http://localhost:8000/ -> API base is same origin.
+     * 2) Served by a static server (like http://localhost:5501/) -> API base is http://localhost:8000
+     */
+    const API_BASE = (location.port === "8000") ? "" : "http://localhost:8000";
+
+    const promptInput = document.getElementById("promptInput");
+    const answerBox = document.getElementById("answerBox");
+    const historyList = document.getElementById("historyList");
+    const sendBtn = document.getElementById("sendBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const apiStatus = document.getElementById("apiStatus");
+    const statusDot = document.getElementById("statusDot");
+
+    function setApiStatus(text, ok) {
+        apiStatus.textContent = text;
+        statusDot.style.background = ok ? "var(--accent)" : "#ff4d6d";
+    }
+
+    function setLoading(isLoading) {
+        answerBox.classList.toggle("loading", isLoading);
+        sendBtn.disabled = isLoading;
+        sendBtn.style.opacity = isLoading ? 0.7 : 1;
+    }
+
+    function escapeHtml(str) {
+        return str
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;");
+    }
+
+    async function checkHealth() {
+        try {
+            const r = await fetch(`${API_BASE}/health`);
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            setApiStatus("online", true);
+        } catch (e) {
+            setApiStatus("offline", false);
+        }
+    }
+
+    async function loadHistory() {
+        try {
+            const r = await fetch(`${API_BASE}/requests`);
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            const data = await r.json();
+
+            if (!Array.isArray(data) || data.length === 0) {
+                historyList.innerHTML = `<div class="small">No history yet.</div>`;
+                return;
+            }
+
+            // newest first
+            const items = data.slice().reverse();
+
+            historyList.innerHTML = items.map(item => {
+                const q = escapeHtml(item.prompt || "");
+                const a = escapeHtml(item.response || "");
+                return `
+            <div class="item">
+              <div class="meta">
+                <span>#${item.id}</span>
+                <span>${escapeHtml(item.ip_address || "")}</span>
+              </div>
+              <p class="q">${q}</p>
+              <p class="a">${a}</p>
+            </div>
+          `;
+            }).join("");
+
+        } catch (e) {
+            historyList.innerHTML = `<div class="small">Failed to load history: ${escapeHtml(String(e))}</div>`;
+        }
+    }
+
+    async function sendPrompt() {
+        const prompt = (promptInput.value || "").trim();
+        if (!prompt) {
+            answerBox.textContent = "Please enter a prompt first.";
+            return;
+        }
+
+        setLoading(true);
+        answerBox.textContent = "";
+
+        try {
+            const r = await fetch(`${API_BASE}/requests`, {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({prompt}),
+            });
+
+            const data = await r.json().catch(() => null);
+
+            if (!r.ok) {
+                const detail = data && data.detail ? data.detail : `HTTP ${r.status}`;
+                throw new Error(detail);
+            }
+
+            answerBox.textContent = data.answer || "(empty answer)";
+            await loadHistory();
+
+        } catch (e) {
+            answerBox.textContent = `Error: ${String(e)}`;
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    // UI events
+    sendBtn.addEventListener("click", sendPrompt);
+    clearBtn.addEventListener("click", () => {
+        promptInput.value = "";
+        promptInput.focus();
+    });
+
+    promptInput.addEventListener("keydown", (e) => {
+        if (e.ctrlKey && e.key === "Enter") {
+            sendPrompt();
+        }
+    });
+
+    // init
+    (async function init() {
+        await checkHealth();
+        await loadHistory();
+    })();
+</script>
+</body>
+</html>
